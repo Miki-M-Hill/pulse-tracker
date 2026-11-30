@@ -1,7 +1,9 @@
 {
-  "name": "Pulse — Daily Motion",
-  "short_name": "Pulse",
-  "description": "Battery-friendly daily activity and geofence tracking with beautiful end-of-day analytics.",
+  "name": "פולס — תנועה יומית",
+  "short_name": "פולס",
+  "description": "מעקב פעילות יומי ויציאות מאזור, חסכוני בסוללה, עם ניתוחים יפים בסוף היום.",
+  "lang": "he",
+  "dir": "rtl",
   "start_url": "./#/today",
   "scope": "./",
   "display": "standalone",
@@ -16,7 +18,7 @@
     { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
   ],
   "shortcuts": [
-    { "name": "Today's report", "url": "./#/insights", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Set zone", "url": "./#/zone", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "הדוח של היום", "url": "./#/insights", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "הגדרת אזור", "url": "./#/zone", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

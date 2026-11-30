@@ -9,10 +9,10 @@ const G = 9.80665;
 export const CLASSES = ['still', 'light', 'walk', 'run'];
 
 export const CLASS_META = {
-  still: { label: 'Resting', color: 'var(--c-still)', met: 1.2 },
-  light: { label: 'Light activity', color: 'var(--c-light)', met: 2.0 },
-  walk: { label: 'Walking', color: 'var(--c-walk)', met: 3.5 },
-  run: { label: 'Running', color: 'var(--c-run)', met: 8.0 },
+  still: { label: 'מנוחה', color: 'var(--c-still)', met: 1.2 },
+  light: { label: 'פעילות קלה', color: 'var(--c-light)', met: 2.0 },
+  walk: { label: 'הליכה', color: 'var(--c-walk)', met: 3.5 },
+  run: { label: 'ריצה', color: 'var(--c-run)', met: 8.0 },
 };
 
 const mean = (a) => a.reduce((s, v) => s + v, 0) / (a.length || 1);

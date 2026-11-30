@@ -94,7 +94,7 @@ export function generateDay(day, seed = 1) {
   coverage.push({ id: base + 8 * HOUR, day, start: base + 8 * HOUR + 3 * MIN, end: gapStart, mode: 'foreground' });
   coverage.push({ id: gapEnd, day, start: gapEnd, end: base + 18 * HOUR, mode: 'pocket' });
 
-  return { samples, fixes, fence, coverage, fenceConfig: { ...CENTER, radius: 200, name: 'Studio' } };
+  return { samples, fixes, fence, coverage, fenceConfig: { ...CENTER, radius: 200, name: 'סטודיו' } };
 }
 
 /** Seed `count` past days (ending yesterday) plus today-so-far into the db. */

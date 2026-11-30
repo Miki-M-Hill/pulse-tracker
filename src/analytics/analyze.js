@@ -1,7 +1,7 @@
 // Day analytics (pure). Converts raw duty-cycled samples into a minute-resolution
 // timeline, then derives activity, rest, rhythm and geofence statistics.
 
-import { windowFor, MIN, HOUR, clock, duration } from '../core/time.js';
+import { windowFor, MIN, HOUR, clock, duration, span } from '../core/time.js';
 
 const MAX_SPAN = 3 * MIN; // a sample never vouches for more than 3 minutes
 const ACTIVE = new Set(['walk', 'run']);
@@ -167,9 +167,9 @@ export function analyzeDay({ day, samples = [], fixes = [], fence = [], coverage
   // Rhythm: share of movement in morning / midday / afternoon.
   const part = (a, b) => hours.filter((h) => h.hour >= a && h.hour < b).reduce((s, h) => s + h.moving, 0);
   const rhythm = [
-    { key: 'Morning', from: startHour, to: 12, value: part(startHour, 12) },
-    { key: 'Midday', from: 12, to: 14, value: part(12, 14) },
-    { key: 'Afternoon', from: 14, to: endHour, value: part(14, endHour) },
+    { key: 'בוקר', from: startHour, to: 12, value: part(startHour, 12) },
+    { key: 'צהריים', from: 12, to: 14, value: part(12, 14) },
+    { key: 'אחר הצהריים', from: 14, to: endHour, value: part(14, endHour) },
   ].filter((r) => r.to > r.from);
 
   const sedentaryShare = observed ? minutes.still / observed : 0;
@@ -226,29 +226,30 @@ function buildInsights(r) {
   const out = [];
   if (!r.observed) return out;
   if (r.peakWindow) {
-    out.push({ icon: 'bolt', tone: 'walk', title: 'Peak energy', text: `Your most active half-hour was ${clock(r.peakWindow.start)}–${clock(r.peakWindow.end)}.` });
+    out.push({ icon: 'bolt', tone: 'walk', title: 'שיא אנרגיה', text: `חצי השעה הפעילה ביותר שלך הייתה ${span(clock(r.peakWindow.start), clock(r.peakWindow.end))}.` });
   }
   if (r.longestRest) {
     const len = r.longestRest.end - r.longestRest.start;
     out.push({
-      icon: 'couch', tone: 'still', title: 'Longest rest',
-      text: `You stayed still for ${duration(len)} from ${clock(r.longestRest.start)}${len > 90 * MIN ? ' — a short walk every hour helps circulation and focus.' : '.'}`,
+      icon: 'couch', tone: 'still', title: 'המנוחה הארוכה',
+      text: `נשארת בלי לזוז ${duration(len)} החל מ־${clock(r.longestRest.start)}${len > 90 * MIN ? ' — הליכה קצרה כל שעה עוזרת לזרימת הדם ולריכוז.' : '.'}`,
     });
   }
   const top = [...r.rhythm].sort((a, b) => b.value / (b.to - b.from) - a.value / (a.to - a.from))[0];
-  if (top && top.value > 5) out.push({ icon: 'sun', tone: 'light', title: `${top.key} mover`, text: `You moved most per hour in the ${top.key.toLowerCase()}.` });
+  if (top && top.value > 5) out.push({ icon: 'sun', tone: 'light', title: `הכי פעיל ב${top.key}`, text: `זזת הכי הרבה לשעה ב${top.key}.` });
   if (r.quietHour && r.peakHour && r.quietHour.hour !== r.peakHour.hour) {
-    out.push({ icon: 'moon', tone: 'still', title: 'Quietest hour', text: `${fmtHour(r.quietHour.hour)} was your calmest hour — just ${Math.round((r.quietHour.moving / r.quietHour.observed) * 60)} min of movement.` });
+    out.push({ icon: 'moon', tone: 'still', title: 'השעה השקטה', text: `${fmtHour(r.quietHour.hour)} הייתה השעה הרגועה שלך — רק ${Math.round((r.quietHour.moving / r.quietHour.observed) * 60)} דקות תנועה.` });
   }
-  if (r.moveBreaks) out.push({ icon: 'stand', tone: 'light', title: 'Get-up moments', text: `You got up ${r.moveBreaks} time${r.moveBreaks > 1 ? 's' : ''} after sitting 30 min or more.` });
+  if (r.moveBreaks) out.push({ icon: 'stand', tone: 'light', title: 'רגעי קימה', text: r.moveBreaks === 1 ? 'קמת פעם אחת אחרי ישיבה של 30 דקות ומעלה.' : `קמת ${r.moveBreaks} פעמים אחרי ישיבה של 30 דקות ומעלה.` });
   if (r.fence?.trips.length) {
     const f = r.fence;
+    const exits = f.exits === 0 ? 'לא יצאת מהאזור' : f.exits === 1 ? 'יציאה אחת' : `${f.exits} יציאות`;
     out.push({
-      icon: 'pin', tone: 'zone', title: 'Out & about',
-      text: `${f.exits || 'No'} departure${f.exits === 1 ? '' : 's'}, ${duration(f.outsideMs)} outside your zone${f.longest ? `; longest trip ${duration(f.longest.duration)} at ${clock(f.longest.start)}` : ''}.`,
+      icon: 'pin', tone: 'zone', title: 'בחוץ',
+      text: `${exits}, ${duration(f.outsideMs)} מחוץ לאזור${f.longest ? `; היציאה הארוכה ${duration(f.longest.duration)} ב־${clock(f.longest.start)}` : ''}.`,
     });
   }
-  if (r.coverage < 0.6) out.push({ icon: 'eye', tone: 'muted', title: 'Partial picture', text: `Tracking saw ${Math.round(r.coverage * 100)}% of the window. Pocket mode keeps sensing continuous.` });
+  if (r.coverage < 0.6) out.push({ icon: 'eye', tone: 'muted', title: 'תמונה חלקית', text: `המעקב ראה ${Math.round(r.coverage * 100)}% מחלון הזמן.` });
   return out;
 }
 

@@ -9,11 +9,11 @@ import { mountSettings } from './ui/views/settings.js';
 import { mountHistory } from './ui/views/history.js';
 
 const ROUTES = {
-  today: { mount: mountToday, label: 'Today', icon: 'today' },
-  insights: { mount: mountInsights, label: 'Insights', icon: 'insights' },
-  history: { mount: mountHistory, label: 'History', icon: 'calendar' },
-  zone: { mount: mountZone, label: 'Zone', icon: 'zone' },
-  settings: { mount: mountSettings, label: 'Settings', icon: 'settings' },
+  today: { mount: mountToday, label: 'היום', icon: 'today' },
+  insights: { mount: mountInsights, label: 'תובנות', icon: 'insights' },
+  history: { mount: mountHistory, label: 'היסטוריה', icon: 'calendar' },
+  zone: { mount: mountZone, label: 'אזור', icon: 'zone' },
+  settings: { mount: mountSettings, label: 'הגדרות', icon: 'settings' },
 };
 
 let cleanup = null;
@@ -35,7 +35,8 @@ function route() {
   // Restart the enter animation.
   void view.offsetWidth;
   view.classList.add('enter');
-  cleanup = ROUTES[name].mount(view, { tracker, params, query }) || null;
+  const ret = ROUTES[name].mount(view, { tracker, params, query });
+  cleanup = typeof ret === 'function' ? ret : null;
   document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('on', a.dataset.r === name));
   window.scrollTo({ top: 0 });
 }

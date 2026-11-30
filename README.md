@@ -1,10 +1,18 @@
-# Pulse — daily motion & geofence tracker (PWA)
+# Pulse (פולס) — daily motion & geofence tracker
 
-Plain ES modules with no build step. Any static host works.
+Hebrew, right-to-left UI. One web app (plain ES modules, no build step) that runs two ways:
+
+- **iPhone app** (`ios/`): a native wrapper that reads the motion and step history iOS records all day, even when the app is closed, and uses iOS region monitoring for the zone. This is the full-day option.
+- **Web/PWA** (GitHub Pages): uses the browser's sensors, so it only tracks while open on screen.
+
+## iPhone app
+Open `ios/Pulse.xcodeproj` in Xcode. The build copies the web app into the bundle automatically. Motion history only exists on a real iPhone (the simulator has none).
+
+TestFlight: Product → Archive → Distribute App → App Store Connect → Upload, then add testers in App Store Connect → TestFlight.
 
 ## Run locally
 ```bash
-python3 -m http.server 5178
+python3 tools/devserver.py 5178
 ```
 Open http://localhost:5178. Phones need **HTTPS** for motion sensors and location, so deploy it (GitHub Pages, Netlify, Cloudflare Pages) or use a tunnel, then on the phone choose **Add to Home Screen**.
 

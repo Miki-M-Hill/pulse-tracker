@@ -2,6 +2,7 @@ import { icon } from '../icons.js';
 import { esc, toast, $ } from '../dom.js';
 import { settings } from '../../core/settings.js';
 import { getFix } from '../../sensors/location.js';
+import { isNative, call } from '../../native/bridge.js';
 import { reportFor } from '../../analytics/service.js';
 import { dayKey, duration, clock } from '../../core/time.js';
 
@@ -17,37 +18,37 @@ function loadLeaflet() {
     const s = document.createElement('script');
     s.src = LEAFLET + 'leaflet.js';
     s.onload = () => res(window.L);
-    s.onerror = () => rej(new Error('Map failed to load (offline?)'));
+    s.onerror = () => rej(new Error('המפה לא נטענה (אין חיבור?)'));
     document.head.append(s);
   });
   return leafletP;
 }
 
 const STEPS = [50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 5000];
-const fmtR = (m) => (m >= 1000 ? `${(m / 1000).toFixed(m % 1000 ? 1 : 0)} km` : `${m} m`);
+const fmtR = (m) => (m >= 1000 ? `${(m / 1000).toFixed(m % 1000 ? 1 : 0)} ק״מ` : `${m} מ׳`);
 
 export function mountZone(root, { tracker }) {
   const s = settings.get();
-  const draft = { ...(s.fence ?? { radius: 200, name: 'Home base' }) };
+  const draft = { ...(s.fence ?? { radius: 200, name: 'בית' }) };
   let map, circle, marker, me;
 
   root.innerHTML = `
-    <header class="top"><div><p class="eyebrow">Geofence</p><h1>Your zone</h1></div></header>
+    <header class="top"><div><p class="eyebrow">גידור גיאוגרפי</p><h1>האזור שלך</h1></div></header>
     <section class="card map-card">
-      <div id="map" class="map"><div class="map-loading">${icon('zone')}<span>Loading map…</span></div></div>
-      <button class="fab" id="locate" aria-label="Centre on my location">${icon('crosshair')}</button>
+      <div id="map" class="map"><div class="map-loading">${icon('zone')}<span>טוען מפה…</span></div></div>
+      <button class="fab" id="locate" aria-label="מרכוז למיקום שלי">${icon('crosshair')}</button>
       <div class="map-badge" id="rbadge">${fmtR(draft.radius)}</div>
     </section>
     <section class="card form">
-      <label class="field"><span>Name</span><input id="zname" maxlength="32" value="${esc(draft.name || '')}" placeholder="Home, Office…"></label>
-      <label class="field"><span>Radius <b id="rval">${fmtR(draft.radius)}</b></span>
+      <label class="field"><span>שם</span><input id="zname" maxlength="32" value="${esc(draft.name || '')}" placeholder="בית, משרד…"></label>
+      <label class="field"><span>רדיוס <b id="rval">${fmtR(draft.radius)}</b></span>
         <input id="zrad" type="range" min="0" max="${STEPS.length - 1}" step="1" value="${nearest(draft.radius)}">
-        <span class="ticks"><i>50 m</i><i>500 m</i><i>5 km</i></span>
+        <span class="ticks"><i>50 מ׳</i><i>500 מ׳</i><i>5 ק״מ</i></span>
       </label>
-      <p class="sub small">${icon('info')} Tap the map to move the centre. Larger zones (150 m+) give more reliable exits — phone GPS is typically accurate to 5–30 m outdoors.</p>
+      <p class="sub small">${icon('info')} ${isNative ? 'הקישו על המפה כדי להזיז את המרכז. iOS מזהה יציאה בדרך כלל אחרי 100–200 מ׳ מעבר לגבול ותוך דקה–שלוש, לכן מומלץ רדיוס של 150 מ׳ ומעלה.' : 'הקישו על המפה כדי להזיז את המרכז. אזורים גדולים (150 מ׳ ומעלה) מזהים יציאות בצורה אמינה יותר — דיוק ה־GPS בטלפון הוא בדרך כלל 5–30 מ׳ בחוץ.'}</p>
       <div class="row">
-        <button class="btn primary" id="save">${icon('target')}${s.fence ? 'Update zone' : 'Save zone'}</button>
-        ${s.fence ? `<button class="btn ghost" id="remove">${icon('trash')}Remove</button>` : ''}
+        <button class="btn primary" id="save">${icon('target')}${s.fence ? 'עדכון האזור' : 'שמירת האזור'}</button>
+        ${s.fence ? `<button class="btn ghost" id="remove">${icon('trash')}הסרה</button>` : ''}
       </div>
     </section>
     <section id="zone-today"></section>
@@ -72,11 +73,11 @@ export function mountZone(root, { tracker }) {
   async function locate(useAsCenter) {
     try {
       $('#locate', root).classList.add('busy');
-      const f = await getFix({ high: true, timeout: 15000, maxAge: 5000 });
+      const f = isNative ? await call('currentLocation') : await getFix({ high: true, timeout: 15000, maxAge: 5000 });
       if (me) me.setLatLng([f.lat, f.lng]).setRadius(f.acc);
       if (useAsCenter || draft.lat == null) center(f.lat, f.lng, 16);
     } catch (e) {
-      toast(e.code === 1 ? 'Location permission denied' : 'Could not get your location');
+      toast(e.code === 1 ? 'אין הרשאת מיקום' : 'לא הצלחנו לאתר את המיקום שלך');
     } finally { $('#locate', root)?.classList.remove('busy'); }
   }
 
@@ -103,16 +104,16 @@ export function mountZone(root, { tracker }) {
 
   $('#locate', root).addEventListener('click', () => locate(true));
   $('#save', root).addEventListener('click', async () => {
-    if (draft.lat == null) return toast('Pick a centre on the map first');
-    draft.name = $('#zname', root).value.trim() || 'My zone';
+    if (draft.lat == null) return toast('יש לבחור מרכז על המפה קודם');
+    draft.name = $('#zname', root).value.trim() || 'האזור שלי';
     await settings.set({ fence: { lat: draft.lat, lng: draft.lng, radius: draft.radius, name: draft.name } });
-    toast(`Zone “${draft.name}” saved`);
+    toast(`האזור „${draft.name}” נשמר`);
     if (typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
     if (!settings.get().armed) setTimeout(() => { location.hash = '#/today'; }, 600);
   });
   $('#remove', root)?.addEventListener('click', async () => {
     await settings.set({ fence: null });
-    toast('Zone removed');
+    toast('האזור הוסר');
     mountZone(root, { tracker });
   });
 
@@ -123,8 +124,8 @@ export function mountZone(root, { tracker }) {
     const el = $('#zone-today', root);
     if (!el || !f) return;
     el.innerHTML = `<div class="card">
-      <p class="eyebrow">Today</p><h3>${f.exits} departure${f.exits === 1 ? '' : 's'} · ${duration(f.outsideMs, { short: true })} away</h3>
-      <ol class="trips compact">${f.trips.map((t) => `<li><span class="dot ${t.ongoing ? 'live' : ''}"></span><div><b>${t.startedOutside ? 'Start' : clock(t.start)} → ${t.ongoing ? 'now' : clock(t.end)}</b><span class="sub">${duration(t.duration)}</span></div></li>`).join('') || '<li class="empty">No trips yet today.</li>'}</ol>
+      <p class="eyebrow">היום</p><h3>${f.exits === 1 ? 'יציאה אחת' : `${f.exits} יציאות`} · ${duration(f.outsideMs)} בחוץ</h3>
+      <ol class="trips compact">${f.trips.map((t) => `<li><span class="dot ${t.ongoing ? 'live' : ''}"></span><div><b>${t.startedOutside ? 'התחלה' : clock(t.start)} ← ${t.ongoing ? 'עכשיו' : clock(t.end)}</b><span class="sub">${duration(t.duration)}</span></div></li>`).join('') || '<li class="empty">אין יציאות היום עדיין.</li>'}</ol>
     </div>`;
   })();
 

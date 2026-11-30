@@ -7,13 +7,13 @@ import { dayKey, shiftDay, prettyDay, clock, duration, MIN } from '../../core/ti
 import { CLASS_META } from '../../sensors/features.js';
 
 function headline(r) {
-  if (!r.observed) return ['No data for this day', 'Start tracking or load a sample day from Settings.'];
+  if (!r.observed) return ['אין נתונים ליום הזה', 'אפשר להתחיל מעקב או לטעון יום לדוגמה מההגדרות.'];
   const s = r.activityScore;
-  const tone = s >= 80 ? 'A vibrant, well-moved day' : s >= 60 ? 'A balanced day' : s >= 40 ? 'A steady, desk-heavy day' : 'A quiet, restful day';
+  const tone = s >= 80 ? 'יום תוסס ומלא תנועה' : s >= 60 ? 'יום מאוזן' : s >= 40 ? 'יום יציב, בעיקר ליד השולחן' : 'יום שקט ורגוע';
   const bits = [];
-  if (r.peakWindow) bits.push(`peaking around ${clock(r.peakWindow.start)}`);
-  if (r.fence?.exits) bits.push(`${r.fence.exits} trip${r.fence.exits > 1 ? 's' : ''} out`);
-  if (r.rests.length) bits.push(`${r.rests.length} rest period${r.rests.length > 1 ? 's' : ''}`);
+  if (r.peakWindow) bits.push(`שיא סביב ${clock(r.peakWindow.start)}`);
+  if (r.fence?.exits) bits.push(r.fence.exits === 1 ? 'יציאה אחת' : `${r.fence.exits} יציאות`);
+  if (r.rests.length) bits.push(r.rests.length === 1 ? 'מנוחה אחת' : `${r.rests.length} מנוחות`);
   return [tone, bits.length ? bits.join(' · ') : ''];
 }
 
@@ -33,19 +33,19 @@ export function mountInsights(root, { params }) {
 
     root.innerHTML = `
       <header class="top">
-        <div><p class="eyebrow">${isToday ? 'Live report · updates as you go' : 'Day report'}</p><h1>Insights</h1></div>
+        <div><p class="eyebrow">${isToday ? 'דוח חי · מתעדכן לאורך היום' : 'דוח יומי'}</p><h1>תובנות</h1></div>
       </header>
 
       <nav class="day-nav">
-        <a class="round" href="#/insights/${shiftDay(day, -1)}" aria-label="Previous day">${icon('chevL')}</a>
-        <div class="chips">${chips.map((d) => `<a class="chip ${d === day ? 'on' : ''}" href="#/insights/${d}">${d === dayKey() ? 'Today' : new Date(d + 'T12:00').toLocaleDateString([], { weekday: 'short', day: 'numeric' })}</a>`).join('')}</div>
-        <a class="round ${isToday ? 'disabled' : ''}" href="#/insights/${isToday ? day : shiftDay(day, 1)}" aria-label="Next day">${icon('chevR')}</a>
+        <a class="round" href="#/insights/${shiftDay(day, -1)}" aria-label="היום הקודם">${icon('chevR')}</a>
+        <div class="chips">${chips.map((d) => `<a class="chip ${d === day ? 'on' : ''}" href="#/insights/${d}">${d === dayKey() ? 'היום' : new Date(d + 'T12:00').toLocaleDateString('he-IL', { weekday: 'short', day: 'numeric' })}</a>`).join('')}</div>
+        <a class="round ${isToday ? 'disabled' : ''}" href="#/insights/${isToday ? day : shiftDay(day, 1)}" aria-label="היום הבא">${icon('chevL')}</a>
       </nav>
 
       <section class="card hero reveal">
         <div class="gauge-wrap">
           ${scoreGauge(r.activityScore)}
-          <div class="gauge-center"><span class="big" data-count="${r.activityScore}">0</span><span class="lbl">score</span></div>
+          <div class="gauge-center"><span class="big" data-count="${r.activityScore}">0</span><span class="lbl">ציון</span></div>
         </div>
         <p class="eyebrow">${prettyDay(day)}</p>
         <h2>${title}</h2>
@@ -54,17 +54,17 @@ export function mountInsights(root, { params }) {
 
       ${r.observed ? `
       <section class="kpis reveal">
-        ${kpi('steps', 'Steps', r.steps, '', 'walk')}
-        ${kpi('walk', 'Active', r.activeMin, 'dur', 'walk')}
-        ${kpi('light', 'On your feet', r.minutes.light, 'dur', 'light')}
-        ${kpi('still', 'Still', r.minutes.still, 'dur', 'still')}
-        ${kpi('couch', 'Rest periods', r.rests.length, '', 'still')}
-        ${kpi('stand', 'Get-ups', r.moveBreaks, '', 'light')}
+        ${kpi('steps', 'צעדים', r.steps, '', 'walk')}
+        ${kpi('walk', 'פעילות', r.activeMin, 'dur', 'walk')}
+        ${kpi('light', 'על הרגליים', r.minutes.light, 'dur', 'light')}
+        ${kpi('still', 'במנוחה', r.minutes.still, 'dur', 'still')}
+        ${kpi('couch', 'מנוחות', r.rests.length, '', 'still')}
+        ${kpi('stand', 'קימות', r.moveBreaks, '', 'light')}
       </section>
 
       ${r.insights.length ? `
       <section class="reveal">
-        <h3 class="sec">${icon('sparkle')} Highlights</h3>
+        <h3 class="sec">${icon('sparkle')} עיקרי היום</h3>
         <div class="insights">${r.insights.map((x, i) => `
           <article class="insight" style="--tone:${toneColor(x.tone)};--i:${i}">
             <span class="in-ic">${icon(x.icon)}</span><b>${x.title}</b><p>${x.text}</p>
@@ -72,60 +72,60 @@ export function mountInsights(root, { params }) {
       </section>` : ''}
 
       <section class="card reveal">
-        <div class="card-head"><div><p class="eyebrow">Timeline</p><h3>The shape of your day</h3></div></div>
+        <div class="card-head"><div><p class="eyebrow">ציר זמן</p><h3>צורת היום שלך</h3></div></div>
         <div class="river-wrap tall">${activityRiver(r, { id: 'ins', height: 180 })}</div>
         ${hourAxis(r)}
         ${lanes(r)}
-        <div class="legend">${['still', 'light', 'walk', 'run'].map((c) => `<span><i style="background:${COLOR[c]}"></i>${CLASS_META[c].label}</span>`).join('')}<span><i class="hatch-sw"></i>Not observed</span></div>
+        <div class="legend">${['still', 'light', 'walk', 'run'].map((c) => `<span><i style="background:${COLOR[c]}"></i>${CLASS_META[c].label}</span>`).join('')}<span><i class="hatch-sw"></i>לא נצפה</span></div>
       </section>
 
       <section class="card reveal">
-        <div class="card-head"><div><p class="eyebrow">Hour by hour</p><h3>When you moved</h3></div>
-        ${r.peakHour ? `<span class="tag" style="--pc:var(--c-walk)">Peak ${clock(new Date(2000, 0, 1, r.peakHour.hour).getTime())}</span>` : ''}</div>
+        <div class="card-head"><div><p class="eyebrow">שעה אחר שעה</p><h3>מתי זזת</h3></div>
+        ${r.peakHour ? `<span class="tag" style="--pc:var(--c-walk)">שיא ${clock(new Date(2000, 0, 1, r.peakHour.hour).getTime())}</span>` : ''}</div>
         ${hourlyBars(r)}
       </section>
 
       <section class="grid2">
         <div class="card reveal">
-          <p class="eyebrow">Composition</p><h3>Your mix</h3>
-          <div class="donut-wrap">${donut(r.minutes)}<div class="donut-center"><b>${duration(r.observed * MIN, { short: true })}</b><span>observed</span></div></div>
+          <p class="eyebrow">הרכב</p><h3>התמהיל שלך</h3>
+          <div class="donut-wrap">${donut(r.minutes)}<div class="donut-center"><b>${duration(r.observed * MIN, { short: true })}</b><span>נצפו</span></div></div>
           <ul class="mix">${['walk', 'run', 'light', 'still'].filter((c) => r.minutes[c]).map((c) => `<li><i style="background:${COLOR[c]}"></i>${CLASS_META[c].label}<b>${Math.round((r.minutes[c] / total) * 100)}%</b></li>`).join('')}</ul>
         </div>
         <div class="card reveal">
-          <p class="eyebrow">Daily rhythm</p><h3>Movement per hour</h3>
+          <p class="eyebrow">קצב יומי</p><h3>תנועה לשעה</h3>
           <div class="rhythm">${rhythm(r)}</div>
-          <p class="sub small">Coverage ${Math.round(r.coverage * 100)}% of ${duration(r.elapsedMin * MIN, { short: true })}</p>
+          <p class="sub small">כיסוי ${Math.round(r.coverage * 100)}% מתוך ${duration(r.elapsedMin * MIN, { short: true })}</p>
         </div>
       </section>
 
       <section class="card reveal">
-        <div class="card-head"><div><p class="eyebrow">Recovery</p><h3>Rest periods</h3></div><span class="tag" style="--pc:var(--c-still)">≥ ${s.restMinutes} min still</span></div>
+        <div class="card-head"><div><p class="eyebrow">התאוששות</p><h3>מנוחות</h3></div><span class="tag" style="--pc:var(--c-still)">${s.restMinutes} ד׳ ומעלה ללא תנועה</span></div>
         ${r.rests.length ? `<ol class="rests">${r.rests.map((p, i) => {
           const len = p.end - p.start;
           const max = Math.max(...r.rests.map((x) => x.end - x.start));
           return `<li style="--i:${i}"><span class="t">${clock(p.start)}</span><span class="bar"><i class="grow-x" style="width:${(len / max) * 100}%;--i:${i}"></i></span><b>${duration(len, { short: true })}</b></li>`;
-        }).join('')}</ol>` : '<p class="empty">No rest stretches long enough yet.</p>'}
+        }).join('')}</ol>` : '<p class="empty">עדיין אין מנוחות ארוכות מספיק.</p>'}
       </section>
 
       ${zoneSection(r, s)}
       ` : `
       <section class="card empty-state reveal">
         <div class="cta-orb">${icon('insights')}</div>
-        <h3>Nothing recorded${isToday ? ' yet' : ''}</h3>
-        <p class="sub">${isToday ? 'Once tracking runs for a little while, your report fills in here live.' : 'Pulse didn’t sense anything on this day.'}</p>
-        <a class="btn ghost" href="#/settings?demo">${icon('sparkle')}Load sample days</a>
+        <h3>${isToday ? 'עדיין לא נרשם כלום' : 'לא נרשם כלום'}</h3>
+        <p class="sub">${isToday ? 'אחרי זמן קצר של מעקב, הדוח יתמלא כאן בזמן אמת.' : 'פולס לא קלט נתונים ביום הזה.'}</p>
+        <a class="btn ghost" href="#/settings?demo">${icon('sparkle')}טעינת ימים לדוגמה</a>
       </section>`}
 
       <section class="card reveal">
-        <div class="card-head"><div><p class="eyebrow">Trend</p><h3>Last 7 days</h3></div>
-          <div class="seg" role="tablist">${[['score', 'Score'], ['steps', 'Steps'], ['activeMin', 'Active']].map(([k, l]) => `<button data-m="${k}" class="${k === metric ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <div class="card-head"><div><p class="eyebrow">מגמה</p><h3>7 הימים האחרונים</h3></div>
+          <div class="seg" role="tablist">${[['score', 'ציון'], ['steps', 'צעדים'], ['activeMin', 'פעילות']].map(([k, l]) => `<button data-m="${k}" class="${k === metric ? 'on' : ''}">${l}</button>`).join('')}</div>
         </div>
         <div id="week">${weekBars(week, day, { metric })}</div>
         <p class="sub small" id="week-sum">${weekSummary(week, metric)}</p>
       </section>
 
       <section class="card reveal">
-        <div class="card-head"><div><p class="eyebrow">Patterns</p><h3>When you're usually active</h3></div></div>
+        <div class="card-head"><div><p class="eyebrow">דפוסים</p><h3>מתי את/ה בדרך כלל פעיל/ה</h3></div></div>
         ${heatmap(fortnight, s.startHour, s.endHour)}
         <p class="sub small">${patternText(fortnight, s.startHour)}</p>
       </section>
@@ -153,34 +153,34 @@ function kpi(ic, label, value, unit, tone) {
 function rhythm(r) {
   const rates = r.rhythm.map((p) => ({ ...p, rate: p.value / Math.max(1, p.to - p.from) }));
   const max = Math.max(1, ...rates.map((p) => p.rate));
-  return rates.map((p, i) => `<div class="rh"><span>${p.key}</span><div class="rh-bar"><i class="grow-x" style="width:${(p.rate / max) * 100}%;--i:${i}"></i></div><b>${Math.round(p.rate)}m</b></div>`).join('');
+  return rates.map((p, i) => `<div class="rh"><span>${p.key}</span><div class="rh-bar"><i class="grow-x" style="width:${(p.rate / max) * 100}%;--i:${i}"></i></div><b>${Math.round(p.rate)} ד׳</b></div>`).join('');
 }
 
 function zoneSection(r, s) {
   if (!s.fence && !r.fence) {
-    return `<a class="card zone-empty reveal" href="#/zone">${icon('target')}<div><h3>Add a zone</h3><p class="sub">Set a geofence to see how often and how long you leave it.</p></div>${icon('chevR')}</a>`;
+    return `<a class="card zone-empty reveal" href="#/zone">${icon('target')}<div><h3>הוספת אזור</h3><p class="sub">הגדרת אזור תראה כמה פעמים ולכמה זמן יוצאים ממנו.</p></div>${icon('chevL')}</a>`;
   }
   const f = r.fence;
-  if (!f) return `<section class="card reveal"><p class="eyebrow">Zone</p><h3>${s.fence?.name || 'Your zone'}</h3><p class="empty">No location fixes recorded this day.</p></section>`;
+  if (!f) return `<section class="card reveal"><p class="eyebrow">אזור</p><h3>${s.fence?.name || 'האזור שלך'}</h3><p class="empty">לא נרשמו נתוני מיקום ביום הזה.</p></section>`;
   const span = r.elapsedEnd - r.ws;
   return `
     <section class="card zone-report reveal">
-      <div class="card-head"><div><p class="eyebrow">Geofence · ${s.fence?.name || 'Zone'}</p><h3>Coming & going</h3></div></div>
+      <div class="card-head"><div><p class="eyebrow">אזור · ${s.fence?.name || 'אזור'}</p><h3>יציאות וחזרות</h3></div></div>
       <div class="zone-split">
         <div class="split-bar"><i class="in" style="width:${(f.insideMs / span) * 100}%"></i><i class="out" style="width:${(f.outsideMs / span) * 100}%"></i></div>
-        <div class="split-legend"><span><i class="in"></i>Inside ${duration(f.insideMs, { short: true })}</span><span><i class="out"></i>Away ${duration(f.outsideMs, { short: true })}</span></div>
+        <div class="split-legend"><span><i class="in"></i>בפנים ${duration(f.insideMs, { short: true })}</span><span><i class="out"></i>בחוץ ${duration(f.outsideMs, { short: true })}</span></div>
       </div>
       <div class="zstats">
-        <div><b data-count="${f.exits}">0</b><span>departures</span></div>
-        <div><b>${f.longest ? duration(f.longest.duration, { short: true }) : '—'}</b><span>longest trip</span></div>
-        <div><b>${f.trips.length ? duration(f.avgTrip, { short: true }) : '—'}</b><span>average trip</span></div>
-        <div><b>${f.firstExit ? clock(f.firstExit) : '—'}</b><span>first out</span></div>
+        <div><b data-count="${f.exits}">0</b><span>יציאות</span></div>
+        <div><b>${f.longest ? duration(f.longest.duration, { short: true }) : '—'}</b><span>הארוכה</span></div>
+        <div><b>${f.trips.length ? duration(f.avgTrip, { short: true }) : '—'}</b><span>ממוצע</span></div>
+        <div><b>${f.firstExit ? clock(f.firstExit) : '—'}</b><span>יציאה ראשונה</span></div>
       </div>
       <ol class="trips">${f.trips.map((t, i) => `
         <li style="--i:${i}">
           <span class="dot ${t.ongoing ? 'live' : ''}"></span>
-          <div><b>${t.startedOutside ? 'Arrived' : clock(t.start)} → ${t.ongoing ? 'still away' : t.untilWindowEnd ? 'end of day' : clock(t.end)}</b>
-          <span class="sub">${duration(t.duration)} away${t.activeMin ? ` · ${t.activeMin} min walking` : ''}${t.startedOutside ? ' · day began outside' : ''}${t.untilWindowEnd ? ' · still out when tracking ended' : ''}${t.inferredStart || t.inferredEnd ? ' · <em>time estimated</em>' : ''}</span></div>
+          <div><b>${t.startedOutside ? 'הגעה' : clock(t.start)} ← ${t.ongoing ? 'עדיין בחוץ' : t.untilWindowEnd ? 'סוף היום' : clock(t.end)}</b>
+          <span class="sub">${duration(t.duration)} בחוץ${t.activeMin ? ` · ${t.activeMin} ד׳ הליכה` : ''}${t.startedOutside ? ' · היום התחיל בחוץ' : ''}${t.untilWindowEnd ? ' · עדיין בחוץ בסוף המעקב' : ''}${t.inferredStart || t.inferredEnd ? ' · <em>זמן משוער</em>' : ''}</span></div>
           <span class="tbar"><i class="grow-x" style="width:${Math.max(4, (t.duration / (f.longest?.duration || 1)) * 100)}%;--i:${i}"></i></span>
         </li>`).join('')}</ol>
     </section>`;
@@ -188,11 +188,11 @@ function zoneSection(r, s) {
 
 function weekSummary(week, metric) {
   const obs = week.filter((w) => w.observed);
-  if (!obs.length) return 'No days recorded this week yet.';
+  if (!obs.length) return 'עדיין אין ימים מתועדים השבוע.';
   const avg = obs.reduce((a, w) => a + w[metric], 0) / obs.length;
   const best = obs.reduce((b, w) => (w[metric] > b[metric] ? w : b));
-  const name = metric === 'steps' ? 'steps' : metric === 'activeMin' ? 'active minutes' : 'score';
-  return `Average ${Math.round(avg).toLocaleString()} ${name} · best on ${new Date(best.day + 'T12:00').toLocaleDateString([], { weekday: 'long' })}. Dashed line = average.`;
+  const name = metric === 'steps' ? 'צעדים' : metric === 'activeMin' ? 'דקות פעילות' : 'ציון';
+  return `ממוצע ${Math.round(avg).toLocaleString()} ${name} · הכי טוב ב${new Date(best.day + 'T12:00').toLocaleDateString('he-IL', { weekday: 'long' })}. הקו המקווקו = ממוצע.`;
 }
 
 function patternText(sums, startHour) {
@@ -202,9 +202,9 @@ function patternText(sums, startHour) {
     return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
   });
   const valid = avg.map((v, i) => [v, i]).filter(([v]) => v != null);
-  if (valid.length < 2) return 'Patterns emerge after a few tracked days.';
+  if (valid.length < 2) return 'דפוסים יופיעו אחרי כמה ימי מעקב.';
   const hi = valid.reduce((b, x) => (x[0] > b[0] ? x : b));
   const lo = valid.reduce((b, x) => (x[0] < b[0] ? x : b));
   const h = (i) => clock(new Date(2000, 0, 1, startHour + i).getTime());
-  return `Across ${sums.filter((s) => s.observed).length} days you tend to be most active around ${h(hi[1])} and stillest around ${h(lo[1])}.`;
+  return `לאורך ${sums.filter((s) => s.observed).length} ימים, את/ה הכי פעיל/ה בדרך כלל סביב ${h(hi[1])} והכי רגוע/ה סביב ${h(lo[1])}.`;
 }

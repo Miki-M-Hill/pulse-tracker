@@ -16,6 +16,9 @@ import { dayKey, msUntilWindow, inWindow, windowFor } from './time.js';
 import { Geofence, nextFixDelay } from './geofence.js';
 import { MotionSampler, requestMotionPermission } from '../sensors/motion.js';
 import { getFix, geoAvailable } from '../sensors/location.js';
+import { isNative, call, onNative } from '../native/bridge.js';
+import { syncNative } from '../native/sync.js';
+import { TYPE_TO_CLS } from '../native/coremotion.js';
 
 export class Tracker extends EventTarget {
   constructor() {
@@ -37,16 +40,64 @@ export class Tracker extends EventTarget {
     });
     document.addEventListener('visibilitychange', () => this._onVisibility());
     settings.subscribe((s, patch) => this._onSettings(s, patch));
+    this.native = isNative;
+    this.nativeStatus = null;
+    if (isNative) {
+      // In the iOS app the phone records motion all day by itself; we only read it.
+      onNative((ev) => {
+        if (ev.kind === 'activity') {
+          const cls = TYPE_TO_CLS[ev.activity.type];
+          if (cls) {
+            this.motion = { t: ev.activity.t, cls, intensity: 0, cadence: 0 };
+            if (cls === 'still') this.stillSince ??= ev.activity.t; else this.stillSince = null;
+            this._emit('status');
+          }
+        } else if (ev.kind === 'fence') {
+          this.refresh().then(() => this._emit('fence'));
+        } else if (ev.kind === 'auth') {
+          this._refreshNativeStatus();
+        }
+      });
+    }
+  }
+
+  /** Native: pull the latest motion/zone history and tell the UI. */
+  async refresh() {
+    if (!this.native) return;
+    try { if (await syncNative()) this._emit('sample'); } catch (e) { this.locationError = e.message; }
+    await this._refreshNativeStatus(); // permissions may have changed in iOS Settings or a prompt
+  }
+
+  async _refreshNativeStatus() {
+    try { this.nativeStatus = await call('status'); } catch { /* ignore */ }
+    this.motionOk = this.nativeStatus ? this.nativeStatus.motion === 'granted' : null;
+    this._emit('status');
   }
 
   async init() {
     const s = settings.get();
+    if (this.native) {
+      await this._refreshNativeStatus();
+      if (s.armed) { this.tick(); this.refresh(); }
+      return;
+    }
     if (s.fence) this.fence = new Geofence(s.fence, await db.getKV('fenceState', {}));
     if (s.armed) this.tick();
   }
 
   /** Call from a user gesture: asks for permissions and arms the daily schedule. */
   async arm() {
+    if (this.native) {
+      this.nativeStatus = await call('requestMotion');
+      this.motionOk = this.nativeStatus.motion === 'granted';
+      await call('requestNotifications').catch(() => {});
+      const fence = settings.get().fence;
+      if (fence) this.nativeStatus = await call('setFence', { fence });
+      await settings.set({ armed: true });
+      this.tick();
+      await this.refresh();
+      return;
+    }
     this.motionOk = await requestMotionPermission();
     if (settings.get().fence && geoAvailable()) {
       try { this._recordFix(await getFix({ high: true })); } catch (e) { this.locationError = e.message; }
@@ -96,6 +147,8 @@ export class Tracker extends EventTarget {
       distance: this.fence && this.lastFix ? this.fence.distance(this.lastFix) : null,
       locationError: this.locationError,
       wakeLock: !!this.wakeLock,
+      native: this.native,
+      nativeStatus: this.nativeStatus,
     };
   }
 
@@ -106,6 +159,12 @@ export class Tracker extends EventTarget {
   _start() {
     if (this.active) return;
     this.active = true;
+    if (this.native) {
+      call('startLive').catch(() => {});
+      this.refresh();
+      this.nativeTimer = setInterval(() => this.refresh(), 2 * 60_000);
+      return;
+    }
     const now = Date.now();
     this.segment = { id: now, day: dayKey(now), start: now, end: now, mode: settings.get().pocketMode ? 'pocket' : 'foreground' };
     db.put('coverage', this.segment);
@@ -117,6 +176,11 @@ export class Tracker extends EventTarget {
   _stop() {
     if (!this.active) return;
     this.active = false;
+    if (this.native) {
+      call('stopLive').catch(() => {});
+      clearInterval(this.nativeTimer);
+      return;
+    }
     this.sampler.stop();
     clearTimeout(this.fixTimer);
     this._closeSegment();
@@ -137,7 +201,7 @@ export class Tracker extends EventTarget {
       this._stop();
     } else {
       this.tick();
-      this.sampler.poke();
+      if (this.native) this.refresh(); else this.sampler.poke();
     }
   }
 
@@ -172,7 +236,7 @@ export class Tracker extends EventTarget {
       this.locationError = null;
       this._recordFix(fix);
     } catch (e) {
-      this.locationError = e.message || 'Location unavailable';
+      this.locationError = e.message || 'המיקום לא זמין';
       this._emit('status');
     }
     if (!this.active) return;
@@ -203,8 +267,8 @@ export class Tracker extends EventTarget {
 
   _notify(ev) {
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-    navigator.serviceWorker?.ready.then((reg) => reg.showNotification(ev.type === 'exit' ? 'You left your zone' : 'Back in your zone', {
-      body: settings.get().fence?.name || 'Geofence',
+    navigator.serviceWorker?.ready.then((reg) => reg.showNotification(ev.type === 'exit' ? 'יצאת מהאזור' : 'חזרת לאזור', {
+      body: settings.get().fence?.name || 'אזור',
       icon: 'icons/icon-192.png',
       badge: 'icons/icon-192.png',
       tag: 'fence',
@@ -212,6 +276,12 @@ export class Tracker extends EventTarget {
   }
 
   _onSettings(s, patch) {
+    if (this.native) {
+      if ('fence' in patch) call('setFence', { fence: s.fence }).then((st) => { this.nativeStatus = st; this._emit('status'); }).catch(() => {});
+      if ('startHour' in patch || 'endHour' in patch) this.tick();
+      this._emit('status');
+      return;
+    }
     if ('fence' in patch) {
       this.fence = s.fence ? new Geofence(s.fence) : null;
       this.lastFix = null;

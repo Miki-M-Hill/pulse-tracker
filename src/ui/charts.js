@@ -2,10 +2,10 @@
 // (see styles: .draw, .grow, .sweep) so charts reveal when their section scrolls into view.
 
 import { CLASS_META } from '../sensors/features.js';
-import { clock, duration, hourLabel, MIN } from '../core/time.js';
+import { clock, duration, hourLabel, span, MIN } from '../core/time.js';
 
 export const COLOR = { still: 'var(--c-still)', light: 'var(--c-light)', walk: 'var(--c-walk)', run: 'var(--c-run)', gap: 'var(--c-gap)' };
-const LABEL = (c) => CLASS_META[c]?.label ?? 'Not observed';
+const LABEL = (c) => CLASS_META[c]?.label ?? 'לא נצפה';
 const f1 = (n) => Math.round(n * 10) / 10;
 
 // ------------------------------------------------------------------ geometry
@@ -44,7 +44,7 @@ export function dayRing(r, { now = Date.now(), size = 320 } = {}) {
   r.segs.forEach((s) => {
     if (s.cls === 'gap') return;
     const a0 = ang(s.start), a1 = Math.max(a0 + 0.6, ang(s.end));
-    parts.push(`<path d="${arc(c, c, R, a0, a1)}" class="ring-seg draw" pathLength="1" style="stroke:${COLOR[s.cls]};--d:${f1(a0 / 360)}s" data-tip="<b>${LABEL(s.cls)}</b><br>${clock(s.start)} – ${clock(s.end)} · ${duration(s.end - s.start)}"/>`);
+    parts.push(`<path d="${arc(c, c, R, a0, a1)}" class="ring-seg draw" pathLength="1" style="stroke:${COLOR[s.cls]};--d:${f1(a0 / 360)}s" data-tip="<b>${LABEL(s.cls)}</b><br>${span(clock(s.start), clock(s.end))} · ${duration(s.end - s.start)}"/>`);
   });
 
   // Sunburst: 5-minute buckets, length = activity intensity.
@@ -66,7 +66,7 @@ export function dayRing(r, { now = Date.now(), size = 320 } = {}) {
   // Zone trips — outer thin orbit.
   r.fence?.trips.forEach((t) => {
     const a0 = ang(t.start), a1 = Math.max(a0 + 1, ang(t.end));
-    parts.push(`<path d="${arc(c, c, R + 7, a0, a1)}" class="ring-zone draw" pathLength="1" style="--d:${f1(0.6 + a0 / 360)}s" data-tip="<b>Outside zone</b><br>${clock(t.start)} – ${t.ongoing ? 'now' : clock(t.end)} · ${duration(t.duration)}"/>`);
+    parts.push(`<path d="${arc(c, c, R + 7, a0, a1)}" class="ring-zone draw" pathLength="1" style="--d:${f1(0.6 + a0 / 360)}s" data-tip="<b>מחוץ לאזור</b><br>${span(clock(t.start), t.ongoing ? 'עכשיו' : clock(t.end))} · ${duration(t.duration)}"/>`);
   });
 
   // Now marker.
@@ -75,7 +75,7 @@ export function dayRing(r, { now = Date.now(), size = 320 } = {}) {
     parts.push(`<circle cx="${x}" cy="${y}" r="9" class="now-halo"/><circle cx="${x}" cy="${y}" r="5" class="now-dot"/>`);
   }
 
-  return `<svg class="ring" viewBox="0 0 320 320" width="${size}" height="${size}" role="img" aria-label="Activity over the tracking window">${parts.join('')}</svg>`;
+  return `<svg class="ring" viewBox="0 0 320 320" width="${size}" height="${size}" role="img" aria-label="פעילות לאורך היום">${parts.join('')}</svg>`;
 }
 
 // ------------------------------------------------------------------ intensity river
@@ -119,7 +119,7 @@ export function activityRiver(r, { id = 'rv', height = 150 } = {}) {
   const gaps = r.segs.filter((s) => s.cls === 'gap' && s.start < r.elapsedEnd).map((s) => {
     const a = ((s.start - r.ws) / (r.we - r.ws)) * W;
     const b = ((Math.min(s.end, r.elapsedEnd) - r.ws) / (r.we - r.ws)) * W;
-    return b - a > 2 ? `<rect x="${f1(a)}" y="${top}" width="${f1(b - a)}" height="${bottom - top}" fill="url(#${id}-hatch)" data-tip="Not observed<br>${clock(s.start)} – ${clock(Math.min(s.end, r.elapsedEnd))}"/>` : '';
+    return b - a > 2 ? `<rect x="${f1(a)}" y="${top}" width="${f1(b - a)}" height="${bottom - top}" fill="url(#${id}-hatch)" data-tip="לא נצפה<br>${span(clock(s.start), clock(Math.min(s.end, r.elapsedEnd)))}"/>` : '';
   }).join('');
 
   // Hover targets every 10 minutes.
@@ -130,12 +130,12 @@ export function activityRiver(r, { id = 'rv', height = 150 } = {}) {
     if (!obs.length) continue;
     const cnt = {};
     obs.forEach((c) => { cnt[c.cls] = (cnt[c.cls] || 0) + 1; });
-    const desc = Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<i style='background:${COLOR[c]}'></i>${LABEL(c)} ${v}m`).join('<br>');
+    const desc = Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<i style='background:${COLOR[c]}'></i>${LABEL(c)} ${v} ד׳`).join('<br>');
     const t = r.ws + m * MIN;
-    hits.push(`<rect x="${x(m)}" y="0" width="${x(10)}" height="${H}" class="hit" data-tip="<b>${clock(t)} – ${clock(t + 10 * MIN)}</b><br>${desc}"/>`);
+    hits.push(`<rect x="${x(m)}" y="0" width="${x(10)}" height="${H}" class="hit" data-tip="<b>${span(clock(t), clock(t + 10 * MIN))}</b><br>${desc}"/>`);
   }
 
-  return `<svg class="river" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Activity intensity through the day">
+  return `<svg class="river" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="עוצמת הפעילות לאורך היום">
     <defs>
       <linearGradient id="${id}-g" x1="0" x2="${W}" y1="0" y2="0" gradientUnits="userSpaceOnUse">${stops}</linearGradient>
       <linearGradient id="${id}-v" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".7" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></linearGradient>
@@ -167,11 +167,11 @@ export function hourAxis(r, every = 2) {
 /** Lanes under the river: zone trips + rest periods, as positioned pills. */
 export function lanes(r) {
   const pos = (a, b) => `left:${((a - r.ws) / (r.we - r.ws)) * 100}%;width:${Math.max(0.6, ((b - a) / (r.we - r.ws)) * 100)}%`;
-  const rest = r.rests.map((p, i) => `<span class="pill rest grow-x" style="${pos(p.start, p.end)};--i:${i}" data-tip="<b>Rest period</b><br>${clock(p.start)} – ${clock(p.end)} · ${duration(p.end - p.start)}"></span>`).join('');
-  const zone = (r.fence?.trips ?? []).map((t, i) => `<span class="pill zone grow-x ${t.inferredStart || t.inferredEnd ? 'inferred' : ''}" style="${pos(t.start, t.end)};--i:${i}" data-tip="<b>Outside zone</b><br>${clock(t.start)} – ${t.ongoing ? 'now' : clock(t.end)} · ${duration(t.duration)}${t.inferredStart || t.inferredEnd ? '<br><em>time estimated</em>' : ''}"></span>`).join('');
+  const rest = r.rests.map((p, i) => `<span class="pill rest grow-x" style="${pos(p.start, p.end)};--i:${i}" data-tip="<b>מנוחה</b><br>${span(clock(p.start), clock(p.end))} · ${duration(p.end - p.start)}"></span>`).join('');
+  const zone = (r.fence?.trips ?? []).map((t, i) => `<span class="pill zone grow-x ${t.inferredStart || t.inferredEnd ? 'inferred' : ''}" style="${pos(t.start, t.end)};--i:${i}" data-tip="<b>מחוץ לאזור</b><br>${span(clock(t.start), t.ongoing ? 'עכשיו' : clock(t.end))} · ${duration(t.duration)}${t.inferredStart || t.inferredEnd ? '<br><em>זמן משוער</em>' : ''}"></span>`).join('');
   return `<div class="lanes">
-    ${r.fence ? `<div class="lane"><label>Away</label><div class="track">${zone}</div></div>` : ''}
-    <div class="lane"><label>Rest</label><div class="track">${rest}</div></div>
+    ${r.fence ? `<div class="lane"><label>בחוץ</label><div class="track">${zone}</div></div>` : ''}
+    <div class="lane"><label>מנוחה</label><div class="track">${rest}</div></div>
   </div>`;
 }
 
@@ -192,11 +192,11 @@ export function hourlyBars(r) {
       y0 -= hgt;
       return `<rect x="${x0}" y="${f1(y0)}" width="${f1(bw)}" height="${f1(hgt)}" style="fill:${COLOR[c]}" class="${c === 'still' ? 'dim' : ''}"/>`;
     }).join('');
-    const tip = `<b>${hourLabel(h.hour)} – ${hourLabel(h.hour + 1)}</b><br>${order.filter((c) => h[c]).map((c) => `<i style='background:${COLOR[c]}'></i>${LABEL(c)} ${h[c]}m`).join('<br>') || 'Not observed'}`;
+    const tip = `<b>${span(hourLabel(h.hour), hourLabel(h.hour + 1))}</b><br>${order.filter((c) => h[c]).map((c) => `<i style='background:${COLOR[c]}'></i>${LABEL(c)} ${h[c]} ד׳`).join('<br>') || 'לא נצפה'}`;
     return `<g class="grow" style="--i:${i}" data-tip="${tip}"><rect x="${f1(i * gap)}" y="0" width="${f1(gap)}" height="${H}" class="hit"/><clipPath id="${u}-${i}"><rect x="${x0}" y="6" width="${f1(bw)}" height="${H - 6}" rx="6"/></clipPath><rect x="${x0}" y="6" width="${f1(bw)}" height="${H - 6}" rx="6" class="bar-bg"/><g clip-path="url(#${u}-${i})">${rects}</g></g>`;
   }).join('');
   const labels = r.hours.map((h) => `<span>${hourLabel(h.hour)}</span>`).join('');
-  return `<svg class="bars" viewBox="0 0 ${W} ${H}" role="img" aria-label="Minutes per activity, per hour">${bars}</svg><div class="axis even">${labels}</div>`;
+  return `<svg class="bars" viewBox="0 0 ${W} ${H}" role="img" aria-label="דקות לפי פעילות בכל שעה">${bars}</svg><div class="axis even">${labels}</div>`;
 }
 
 // ------------------------------------------------------------------ donut
@@ -223,12 +223,12 @@ export function weekBars(sums, activeDay, { metric = 'score', max } = {}) {
     const v = vals[i];
     const h = Math.max(3, (v / top) * (H - 10));
     const x0 = f1(i * gap + (gap - bw) / 2);
-    const fmt = metric === 'steps' ? v.toLocaleString() + ' steps' : metric === 'activeMin' ? `${v} active min` : `Score ${v}`;
-    return `<g class="grow" style="--i:${i}" data-tip="<b>${new Date(s.day + 'T12:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</b><br>${fmt}"><rect x="${f1(i * gap)}" width="${f1(gap)}" height="${H}" class="hit"/><rect x="${x0}" y="${f1(H - h)}" width="${f1(bw)}" height="${f1(h)}" rx="${f1(Math.min(8, bw / 2))}" class="wk ${s.day === activeDay ? 'on' : ''}" ${s.observed ? '' : 'opacity=".25"'}/></g>`;
+    const fmt = metric === 'steps' ? `${v.toLocaleString()} צעדים` : metric === 'activeMin' ? `${v} דקות פעילות` : `ציון ${v}`;
+    return `<g class="grow" style="--i:${i}" data-tip="<b>${new Date(s.day + 'T12:00').toLocaleDateString('he-IL', { weekday: 'short', month: 'short', day: 'numeric' })}</b><br>${fmt}"><rect x="${f1(i * gap)}" width="${f1(gap)}" height="${H}" class="hit"/><rect x="${x0}" y="${f1(H - h)}" width="${f1(bw)}" height="${f1(h)}" rx="${f1(Math.min(8, bw / 2))}" class="wk ${s.day === activeDay ? 'on' : ''}" ${s.observed ? '' : 'opacity=".25"'}/></g>`;
   }).join('');
   const avg = vals.filter((v, i) => sums[i].observed).reduce((a, b, _, arr) => a + b / arr.length, 0);
   const ay = f1(H - (avg / top) * (H - 10));
-  const labels = sums.map((s) => `<span class="${s.day === activeDay ? 'on' : ''}">${new Date(s.day + 'T12:00').toLocaleDateString([], { weekday: 'narrow' })}</span>`).join('');
+  const labels = sums.map((s) => `<span class="${s.day === activeDay ? 'on' : ''}">${new Date(s.day + 'T12:00').toLocaleDateString('he-IL', { weekday: 'narrow' })}</span>`).join('');
   return `<svg class="bars" viewBox="0 0 ${W} ${H}">${bars}${avg ? `<line x1="0" x2="${W}" y1="${ay}" y2="${ay}" class="avg" vector-effect="non-scaling-stroke"/>` : ''}</svg><div class="axis even">${labels}</div>`;
 }
 
@@ -236,8 +236,8 @@ export function weekBars(sums, activeDay, { metric = 'score', max } = {}) {
 export function heatmap(sums, startHour, endHour) {
   const cols = endHour - startHour;
   const rows = sums.map((s) => {
-    const cells = s.hours.map((v, i) => `<i style="--v:${v == null ? 0 : f1(0.12 + v * 0.88)}" class="${v == null ? 'na' : ''}" data-tip="<b>${new Date(s.day + 'T12:00').toLocaleDateString([], { weekday: 'short', day: 'numeric' })} · ${hourLabel(startHour + i)}</b><br>${v == null ? 'Not observed' : `${Math.round(v * 100)}% moving`}"></i>`).join('');
-    return `<div class="hm-row"><b>${new Date(s.day + 'T12:00').toLocaleDateString([], { weekday: 'short' })}</b>${cells}</div>`;
+    const cells = s.hours.map((v, i) => `<i style="--v:${v == null ? 0 : f1(0.12 + v * 0.88)}" class="${v == null ? 'na' : ''}" data-tip="<b>${new Date(s.day + 'T12:00').toLocaleDateString('he-IL', { weekday: 'short', day: 'numeric' })} · ${hourLabel(startHour + i)}</b><br>${v == null ? 'לא נצפה' : `${Math.round(v * 100)}% בתנועה`}"></i>`).join('');
+    return `<div class="hm-row"><b>${new Date(s.day + 'T12:00').toLocaleDateString('he-IL', { weekday: 'short' })}</b>${cells}</div>`;
   }).join('');
   const head = Array.from({ length: cols }, (_, i) => `<span>${i % 2 ? '' : hourLabel(startHour + i)}</span>`).join('');
   return `<div class="heatmap" style="--cols:${cols}"><div class="hm-row hm-head"><b></b>${head}</div>${rows}</div>`;

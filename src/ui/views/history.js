@@ -46,8 +46,8 @@ export function mountHistory(root, { params }) {
 
     const [y, mo] = month.split('-').map(Number);
     const first = new Date(y, mo - 1, 1);
-    const lead = (first.getDay() + 6) % 7; // Monday-first calendar
-    const monthName = first.toLocaleDateString([], { month: 'long', year: 'numeric' });
+    const lead = first.getDay(); // Sunday-first calendar (Israel)
+    const monthName = first.toLocaleDateString('he-IL', { month: 'long', year: 'numeric' });
     const isCurrent = month === monthKey(today);
     const allDays = [...recorded].sort().reverse();
     const earliest = allDays[allDays.length - 1];
@@ -59,7 +59,7 @@ export function mountHistory(root, { params }) {
         const n = Number(d.slice(8));
         if (d > today) return `<span class="cal-cell future"><b>${n}</b></span>`;
         if (!s || !s.observed) return `<span class="cal-cell empty ${d === today ? 'today' : ''}"><b>${n}</b></span>`;
-        return `<a class="cal-cell has ${d === today ? 'today' : ''}" href="#/insights/${d}" style="--s:${s.score / 100}" data-tip="<b>${new Date(d + 'T12:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</b><br>Score ${s.score} · ${s.steps.toLocaleString()} steps<br>${Math.round(s.coverage * 100)}% observed">${miniRing(s.score, 34, 3)}<b>${n}</b></a>`;
+        return `<a class="cal-cell has ${d === today ? 'today' : ''}" href="#/insights/${d}" style="--s:${s.score / 100}" data-tip="<b>${new Date(d + 'T12:00').toLocaleDateString('he-IL', { weekday: 'short', month: 'short', day: 'numeric' })}</b><br>ציון ${s.score} · ${s.steps.toLocaleString()} צעדים<br>תועדו ${Math.round(s.coverage * 100)}%">${miniRing(s.score, 34, 3)}<b>${n}</b></a>`;
       }),
     ].join('');
 
@@ -68,49 +68,49 @@ export function mountHistory(root, { params }) {
       return `<a class="hist-row" href="#/insights/${d}" style="--i:${i}">
         <span class="hr-ring">${miniRing(s.score)}<em>${s.score}</em></span>
         <span class="hr-main">
-          <b>${d === today ? 'Today' : new Date(d + 'T12:00').toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</b>
+          <b>${d === today ? 'היום' : new Date(d + 'T12:00').toLocaleDateString('he-IL', { weekday: 'long', month: 'short', day: 'numeric' })}</b>
           <span class="hr-stats"><span>${icon('steps')}${s.steps.toLocaleString()}</span><span>${icon('walk')}${duration(s.activeMin * MIN, { short: true })}</span>${s.exits || s.outsideMs ? `<span>${icon('zone')}${duration(s.outsideMs, { short: true })}</span>` : ''}</span>
           ${mixBar(s.mix)}
         </span>
-        <span class="hr-cov ${s.coverage < 0.6 ? 'low' : ''}">${Math.round(s.coverage * 100)}%<small>seen</small></span>
+        <span class="hr-cov ${s.coverage < 0.6 ? 'low' : ''}">${Math.round(s.coverage * 100)}%<small>תועד</small></span>
       </a>`;
     }).join('');
 
     root.innerHTML = `
-      <header class="top"><div><p class="eyebrow">${allDays.length} day${allDays.length === 1 ? '' : 's'} recorded</p><h1>History</h1></div></header>
+      <header class="top"><div><p class="eyebrow">${allDays.length === 1 ? 'יום אחד מתועד' : `${allDays.length} ימים מתועדים`}</p><h1>היסטוריה</h1></div></header>
 
       <section class="card reveal">
         <div class="cal-head">
-          <a class="round ${earliest && month <= monthKey(earliest) ? 'disabled' : ''}" href="#/history/${shiftMonth(month, -1)}" aria-label="Previous month">${icon('chevL')}</a>
+          <a class="round ${earliest && month <= monthKey(earliest) ? 'disabled' : ''}" href="#/history/${shiftMonth(month, -1)}" aria-label="החודש הקודם">${icon('chevR')}</a>
           <h3>${monthName}</h3>
-          <a class="round ${isCurrent ? 'disabled' : ''}" href="#/history/${shiftMonth(month, 1)}" aria-label="Next month">${icon('chevR')}</a>
+          <a class="round ${isCurrent ? 'disabled' : ''}" href="#/history/${shiftMonth(month, 1)}" aria-label="החודש הבא">${icon('chevL')}</a>
         </div>
         <div class="cal">
-          ${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((w) => `<span class="cal-dow">${w}</span>`).join('')}
+          ${['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'].map((w) => `<span class="cal-dow">${w}</span>`).join('')}
           ${cells}
         </div>
-        <p class="sub small cal-key">Ring = activity score. Tap a day for its full report.</p>
+        <p class="sub small cal-key">הטבעת = ציון הפעילות. הקישו על יום כדי לראות את הדוח המלא.</p>
       </section>
 
       ${tracked.length ? `
       <section class="kpis reveal">
-        <div class="kpi" style="--pc:var(--c-walk)"><span class="k-ic">${icon('calendar')}</span><b data-count="${tracked.length}">0</b><span>days tracked</span></div>
-        <div class="kpi" style="--pc:var(--c-walk)"><span class="k-ic">${icon('sparkle')}</span><b data-count="${Math.round(avg('score'))}">0</b><span>avg score</span></div>
-        <div class="kpi" style="--pc:var(--c-walk)"><span class="k-ic">${icon('steps')}</span><b data-count="${Math.round(avg('steps'))}">0</b><span>avg steps</span></div>
-        <div class="kpi" style="--pc:var(--c-light)"><span class="k-ic">${icon('walk')}</span><b data-count="${Math.round(avg('activeMin'))}" data-unit="dur">0</b><span>avg active</span></div>
-        <div class="kpi" style="--pc:var(--c-zone)"><span class="k-ic">${icon('zone')}</span><b>${duration(totalAway, { short: true })}</b><span>away in total</span></div>
-        <div class="kpi" style="--pc:var(--c-run)"><span class="k-ic">${icon('bolt')}</span><b>${best ? new Date(best.day + 'T12:00').toLocaleDateString([], { month: 'short', day: 'numeric' }) : '—'}</b><span>best day${best ? ` · ${best.score}` : ''}</span></div>
+        <div class="kpi" style="--pc:var(--c-walk)"><span class="k-ic">${icon('calendar')}</span><b data-count="${tracked.length}">0</b><span>ימי מעקב</span></div>
+        <div class="kpi" style="--pc:var(--c-walk)"><span class="k-ic">${icon('sparkle')}</span><b data-count="${Math.round(avg('score'))}">0</b><span>ציון ממוצע</span></div>
+        <div class="kpi" style="--pc:var(--c-walk)"><span class="k-ic">${icon('steps')}</span><b data-count="${Math.round(avg('steps'))}">0</b><span>צעדים בממוצע</span></div>
+        <div class="kpi" style="--pc:var(--c-light)"><span class="k-ic">${icon('walk')}</span><b data-count="${Math.round(avg('activeMin'))}" data-unit="dur">0</b><span>פעילות בממוצע</span></div>
+        <div class="kpi" style="--pc:var(--c-zone)"><span class="k-ic">${icon('zone')}</span><b>${duration(totalAway, { short: true })}</b><span>בחוץ בסך הכול</span></div>
+        <div class="kpi" style="--pc:var(--c-run)"><span class="k-ic">${icon('bolt')}</span><b>${best ? new Date(best.day + 'T12:00').toLocaleDateString('he-IL', { month: 'short', day: 'numeric' }) : '—'}</b><span>היום הטוב${best ? ` · ${best.score}` : ''}</span></div>
       </section>
-      <p class="sub small month-steps">${totalSteps.toLocaleString()} steps in ${monthName.split(' ')[0]}</p>
+      <p class="sub small month-steps">${totalSteps.toLocaleString()} צעדים ב${monthName.split(' ')[0]}</p>
 
       <section class="card reveal">
-        <p class="eyebrow">Every day</p><h3>${monthName.split(' ')[0]} at a glance</h3>
+        <p class="eyebrow">כל הימים</p><h3>${monthName.split(' ')[0]} במבט אחד</h3>
         <div class="hist-list">${list}</div>
       </section>` : `
       <section class="card empty-state reveal">
         <div class="cta-orb">${icon('calendar')}</div>
-        <h3>No days recorded in ${monthName.split(' ')[0]}</h3>
-        <p class="sub">${allDays.length ? 'Use the arrows to browse other months.' : 'Your history builds up automatically as Pulse tracks each day.'}</p>
+        <h3>אין ימים מתועדים ב${monthName.split(' ')[0]}</h3>
+        <p class="sub">${allDays.length ? 'אפשר לדפדף לחודשים אחרים עם החיצים.' : 'ההיסטוריה נבנית אוטומטית ככל שפולס עוקב אחרי הימים שלך.'}</p>
       </section>`}
     `;
     reveal(root);

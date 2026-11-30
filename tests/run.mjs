@@ -4,6 +4,7 @@ import { extractFeatures, classify } from '../src/sensors/features.js';
 import { Geofence, nextFixDelay } from '../src/core/geofence.js';
 import { analyzeDay } from '../src/analytics/analyze.js';
 import { generateDay } from '../src/analytics/demo.js';
+import { toSamples } from '../src/native/coremotion.js';
 
 let pass = 0;
 const test = (name, fn) => { try { fn(); pass++; console.log('  ✓', name); } catch (e) { console.error('  ✗', name, '\n   ', e.message); process.exitCode = 1; } };
@@ -70,5 +71,29 @@ test('fence trips', () => {
 });
 test('insights generated', () => assert.ok(r.insights.length >= 4));
 test('score 0–100', () => assert.ok(r.activityScore >= 0 && r.activityScore <= 100));
+console.log('iOS motion history');
+{
+  const from = Date.UTC(2026, 10, 23, 8), to = from + 60 * 60e3; // one hour
+  const acts = [
+    { t: from - 5 * 60e3, type: 'stationary', conf: 2 },
+    { t: from + 10 * 60e3, type: 'walking', conf: 2 },
+    { t: from + 25 * 60e3, type: 'stationary', conf: 2 },
+    { t: from + 40 * 60e3, type: 'unknown', conf: 0 },
+    { t: from + 45 * 60e3, type: 'automotive', conf: 1 },
+  ];
+  const steps = Array.from({ length: 6 }, (_, i) => ({ start: from + i * 600e3, end: from + (i + 1) * 600e3, steps: i === 1 ? 1100 : i === 2 ? 550 : i === 4 ? 150 : 0 }));
+  const { samples, coverage } = toSamples({ activities: acts, steps }, from, to);
+  const count = (c) => samples.filter((s) => s.cls === c).length;
+  test('one sample per observed minute', () => assert.equal(samples.length, 57)); // 60 − 5 unknown + 2 recovered from steps
+  test('walking minutes from activity', () => assert.equal(count('walk'), 15));
+  test('unknown becomes a coverage gap', () => assert.equal(coverage.length, 2));
+  test('steps preserved exactly', () => {
+    const total = samples.reduce((a, s) => a + s.cadence * (s.span / 1000), 0);
+    assert.ok(Math.abs(total - 1800) < 1, `total ${total}`);
+  });
+  test('steps without walking → light minutes', () => assert.ok(count('light') >= 1));
+  test('driving counts as still', () => assert.equal(samples.at(-1).cls, 'still'));
+}
+
 console.log(`\n${pass} passed`);
 console.log({ steps: r.steps, activeMin: r.activeMin, score: r.activityScore, rests: r.rests.length, exits: r.fence.exits, outside: Math.round(r.fence.outsideMs / 60e3), insights: r.insights.map((i) => i.text) });

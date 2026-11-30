@@ -67,6 +67,18 @@ export const db = {
       req.onerror = () => rej(req.error);
     });
   },
+  async deleteDayStore(store, day) {
+    const keys = await wrap((await tx(store)).index('day').getAllKeys(day));
+    if (!keys.length) return;
+    const d = await open();
+    await new Promise((res, rej) => {
+      const t = d.transaction(store, 'readwrite');
+      const s = t.objectStore(store);
+      keys.forEach((k) => s.delete(k));
+      t.oncomplete = () => res();
+      t.onerror = () => rej(t.error);
+    });
+  },
   async deleteDay(day) {
     for (const store of [...TIMESERIES, 'coverage']) {
       const s = await tx(store, 'readwrite');

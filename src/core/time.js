@@ -42,28 +42,38 @@ export function msUntilWindow(t, startHour, endHour) {
   return windowFor(shiftDay(day, 1), startHour, endHour)[0] - t;
 }
 
+export const LOCALE = 'he-IL';
+
 export function clock(t, { seconds = false } = {}) {
-  const d = new Date(t);
-  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}) });
+  return new Date(t).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', hour12: false, ...(seconds ? { second: '2-digit' } : {}) });
 }
 
+/** A time range kept in left-to-right order inside Hebrew text (Unicode LTR isolate). */
+export const span = (a, b) => `\u2066${a}–${b}\u2069`;
+
+/** Compact hour label for chart axes ("8", "13"). */
 export function hourLabel(h) {
-  const hh = ((h + 11) % 12) + 1;
-  return `${hh}${h < 12 ? 'a' : 'p'}`;
+  return String(h % 24);
 }
 
-export function duration(ms, { short = false } = {}) {
+/** Hebrew durations: "24 ד׳", "1 ש׳ 24 ד׳". */
+export function duration(ms) {
+  if (ms <= 0) return '0 ד׳';
   const m = Math.round(ms / MIN);
-  if (m < 1) return short ? '<1m' : 'under a minute';
+  if (m < 1) return 'פחות מדקה';
   const h = Math.floor(m / 60);
   const r = m % 60;
-  if (!h) return `${r}m`;
-  return r ? `${h}h ${r}m` : `${h}h`;
+  if (!h) return `${r} ד׳`;
+  return r ? `${h} ש׳ ${r} ד׳` : `${h} ש׳`;
+}
+
+export function dateLabel(day, opts = { weekday: 'long', month: 'long', day: 'numeric' }) {
+  return new Date(dayStart(day) + 12 * HOUR).toLocaleDateString(LOCALE, opts);
 }
 
 export function prettyDay(day) {
   const today = dayKey();
-  if (day === today) return 'Today';
-  if (day === shiftDay(today, -1)) return 'Yesterday';
-  return new Date(dayStart(day)).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
+  if (day === today) return 'היום';
+  if (day === shiftDay(today, -1)) return 'אתמול';
+  return dateLabel(day);
 }

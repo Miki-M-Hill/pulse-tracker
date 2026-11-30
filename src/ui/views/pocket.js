@@ -10,7 +10,7 @@ export async function openPocket(tracker) {
   await settings.set({ pocketMode: true });
   const el = document.createElement('div');
   el.className = 'pocket';
-  el.innerHTML = `<div class="pk-clock"></div><div class="pk-status"></div><p class="pk-hint">${icon('pocket')} Double-tap to exit</p>`;
+  el.innerHTML = `<div class="pk-clock"></div><div class="pk-status"></div><p class="pk-hint">${icon('pocket')} הקשה כפולה ליציאה</p>`;
   document.body.append(el);
   requestAnimationFrame(() => el.classList.add('show'));
 
@@ -19,7 +19,7 @@ export async function openPocket(tracker) {
   const paint = () => {
     const st = tracker.status;
     el.querySelector('.pk-clock').textContent = clock(Date.now());
-    el.querySelector('.pk-status').textContent = `${st.motion ? CLASS_META[st.motion.cls].label : 'Sensing'}${st.wakeLock ? '' : ' · screen may sleep'}`;
+    el.querySelector('.pk-status').textContent = `${st.motion ? CLASS_META[st.motion.cls].label : 'חש'}${st.wakeLock ? '' : ' · המסך עלול להיכבות'}`;
     k++;
     el.style.setProperty('--dx', `${Math.sin(k / 7) * 24}px`);
     el.style.setProperty('--dy', `${Math.cos(k / 9) * 40}px`);

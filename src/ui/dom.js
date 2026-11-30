@@ -24,7 +24,7 @@ export function countAll(root) {
     const to = Number(el.dataset.count);
     const unit = el.dataset.unit;
     const fmt = unit === 'dur'
-      ? (v) => { const m = Math.round(v); const h = Math.floor(m / 60); return h ? `${h}h ${m % 60}m` : `${m}m`; }
+      ? (v) => { const m = Math.round(v); const h = Math.floor(m / 60); return h ? (m % 60 ? `${h} ש׳ ${m % 60} ד׳` : `${h} ש׳`) : `${m} ד׳`; }
       : unit === 'pct' ? (v) => `${Math.round(v)}%` : undefined;
     countUp(el, to, fmt ? { fmt } : {});
   });
