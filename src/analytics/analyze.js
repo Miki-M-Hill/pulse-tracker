@@ -259,6 +259,8 @@ export function summarize(r) {
   return {
     day: r.day, score: r.activityScore, steps: r.steps, activeMin: r.activeMin, movingMin: r.movingMin,
     stillMin: r.minutes.still, observed: r.observed, outsideMs: r.fence?.outsideMs ?? 0, exits: r.fence?.exits ?? 0,
+    coverage: r.coverage, rests: r.rests.length,
+    mix: { ...r.minutes },
     hours: r.hours.map((h) => (h.observed ? h.moving / h.observed : null)),
   };
 }

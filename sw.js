@@ -1,13 +1,13 @@
 // Offline-first service worker: app shell is precached; map tiles and fonts are cached
 // at runtime (stale-while-revalidate) so the zone map works on flaky connections.
-const VERSION = 'pulse-v1';
+const VERSION = 'pulse-v2';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'styles/app.css',
   'src/app.js', 'src/core/db.js', 'src/core/time.js', 'src/core/settings.js', 'src/core/geofence.js', 'src/core/tracker.js',
   'src/sensors/features.js', 'src/sensors/motion.js', 'src/sensors/location.js',
   'src/analytics/analyze.js', 'src/analytics/service.js', 'src/analytics/demo.js',
   'src/ui/dom.js', 'src/ui/icons.js', 'src/ui/charts.js',
-  'src/ui/views/today.js', 'src/ui/views/insights.js', 'src/ui/views/zone.js', 'src/ui/views/settings.js', 'src/ui/views/pocket.js',
+  'src/ui/views/today.js', 'src/ui/views/insights.js', 'src/ui/views/zone.js', 'src/ui/views/settings.js', 'src/ui/views/pocket.js', 'src/ui/views/history.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png',
 ];
 

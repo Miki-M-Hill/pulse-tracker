@@ -6,10 +6,12 @@ import { mountToday } from './ui/views/today.js';
 import { mountInsights } from './ui/views/insights.js';
 import { mountZone } from './ui/views/zone.js';
 import { mountSettings } from './ui/views/settings.js';
+import { mountHistory } from './ui/views/history.js';
 
 const ROUTES = {
   today: { mount: mountToday, label: 'Today', icon: 'today' },
   insights: { mount: mountInsights, label: 'Insights', icon: 'insights' },
+  history: { mount: mountHistory, label: 'History', icon: 'calendar' },
   zone: { mount: mountZone, label: 'Zone', icon: 'zone' },
   settings: { mount: mountSettings, label: 'Settings', icon: 'settings' },
 };
