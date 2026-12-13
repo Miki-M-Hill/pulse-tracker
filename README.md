@@ -10,6 +10,9 @@ Open `ios/Pulse.xcodeproj` in Xcode. The build copies the web app into the bundl
 
 TestFlight: Product → Archive → Distribute App → App Store Connect → Upload, then add testers in App Store Connect → TestFlight.
 
+## Offline
+Everything works without a SIM card or internet: the map library (`vendor/leaflet`) and Hebrew font (`vendor/heebo`) are bundled, all data is on the device, and map tiles are cached. Saving a zone downloads ~75 tiles around it (zoom 13–17); the iPhone app keeps tiles on disk, the web app in its service worker. With no connection the zone can be set from the current GPS position.
+
 ## Run locally
 ```bash
 python3 tools/devserver.py 5178

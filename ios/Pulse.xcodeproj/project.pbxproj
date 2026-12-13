@@ -128,7 +128,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# Copies the shared web app (one level above ios/) into the app bundle.\nset -e\nWEB=\"${SRCROOT}/..\"\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/web\"\nmkdir -p \"$DEST\"\nrsync -a --delete \"$WEB/index.html\" \"$WEB/manifest.webmanifest\" \"$WEB/src\" \"$WEB/styles\" \"$WEB/icons\" \"$DEST/\"\n";
+			shellScript = "# Copies the shared web app (one level above ios/) into the app bundle.\nset -e\nWEB=\"${SRCROOT}/..\"\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/web\"\nmkdir -p \"$DEST\"\nrsync -a --delete \"$WEB/index.html\" \"$WEB/manifest.webmanifest\" \"$WEB/src\" \"$WEB/styles\" \"$WEB/icons\" \"$WEB/vendor\" \"$DEST/\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

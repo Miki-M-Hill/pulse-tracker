@@ -6,7 +6,33 @@ import { isNative, call } from '../../native/bridge.js';
 import { reportFor } from '../../analytics/service.js';
 import { dayKey, duration, clock } from '../../core/time.js';
 
-const LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist/';
+// Leaflet 1.9.4 is bundled in vendor/ so the map works with no internet connection.
+const LEAFLET = 'vendor/leaflet/';
+// Tiles: in the iPhone app they go through a native disk cache (see ios/Pulse/WebContainer.swift);
+// on the web the service worker caches every tile it has fetched.
+const TILE_URL = isNative ? 'tiles/{z}/{x}/{y}.png' : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+const tileXY = (lat, lng, z) => {
+  const n = 2 ** z;
+  const r = (lat * Math.PI) / 180;
+  return [Math.floor(((lng + 180) / 360) * n), Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n)];
+};
+
+/** Download the map around the zone once (~75 tiles, zoom 13–17) so it shows offline later. */
+async function prefetchTiles(lat, lng) {
+  if (!navigator.onLine) return;
+  const urls = [];
+  for (let z = 13; z <= 17; z++) {
+    const [x, y] = tileXY(lat, lng, z);
+    const r = z >= 16 ? 2 : 1;
+    for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
+      urls.push(TILE_URL.replace('{z}', z).replace('{x}', x + dx).replace('{y}', y + dy));
+    }
+  }
+  const queue = [...urls];
+  const worker = async () => { while (queue.length) { await fetch(queue.shift(), isNative ? {} : { mode: 'no-cors' }).catch(() => {}); } };
+  await Promise.all([worker(), worker(), worker()]);
+}
 let leafletP;
 function loadLeaflet() {
   if (window.L) return Promise.resolve(window.L);
@@ -45,6 +71,8 @@ export function mountZone(root, { tracker }) {
         <input id="zrad" type="range" min="0" max="${STEPS.length - 1}" step="1" value="${nearest(draft.radius)}">
         <span class="ticks"><i>50 מ׳</i><i>500 מ׳</i><i>5 ק״מ</i></span>
       </label>
+      <button class="btn ghost" id="here">${icon('crosshair')}קביעת האזור לפי המיקום הנוכחי שלי</button>
+      <p class="note offline-note" id="offline" hidden>${icon('info')}<span>אין חיבור לאינטרנט. המפה מציגה רק אזורים שכבר נצפו, אבל אפשר לקבוע את האזור לפי המיקום הנוכחי — ה־GPS עובד גם בלי אינטרנט.</span></p>
       <p class="sub small">${icon('info')} ${isNative ? 'הקישו על המפה כדי להזיז את המרכז. iOS מזהה יציאה בדרך כלל אחרי 100–200 מ׳ מעבר לגבול ותוך דקה–שלוש, לכן מומלץ רדיוס של 150 מ׳ ומעלה.' : 'הקישו על המפה כדי להזיז את המרכז. אזורים גדולים (150 מ׳ ומעלה) מזהים יציאות בצורה אמינה יותר — דיוק ה־GPS בטלפון הוא בדרך כלל 5–30 מ׳ בחוץ.'}</p>
       <div class="row">
         <button class="btn primary" id="save">${icon('target')}${s.fence ? 'עדכון האזור' : 'שמירת האזור'}</button>
@@ -83,9 +111,9 @@ export function mountZone(root, { tracker }) {
 
   loadLeaflet().then((L) => {
     if (!root.isConnected) return;
-    const start = draft.lat != null ? [draft.lat, draft.lng] : [51.505, -0.09];
-    map = L.map($('#map', root), { zoomControl: false, attributionControl: true }).setView(start, draft.lat != null ? 16 : 3);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const start = draft.lat != null ? [draft.lat, draft.lng] : [31.6, 34.9];
+    map = L.map($('#map', root), { zoomControl: false, attributionControl: true }).setView(start, draft.lat != null ? 16 : 7);
+    L.tileLayer(TILE_URL, {
       maxZoom: 19,
       className: 'dark-tiles',
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -103,11 +131,17 @@ export function mountZone(root, { tracker }) {
   }).catch((e) => { $('.map-loading span', root).textContent = e.message; });
 
   $('#locate', root).addEventListener('click', () => locate(true));
+  $('#here', root).addEventListener('click', async () => { await locate(true); if (draft.lat != null) toast('המרכז נקבע למיקום הנוכחי שלך'); });
+  const showOnline = () => { const el = $('#offline', root); if (el) el.hidden = navigator.onLine; };
+  showOnline();
+  window.addEventListener('online', showOnline);
+  window.addEventListener('offline', showOnline);
   $('#save', root).addEventListener('click', async () => {
     if (draft.lat == null) return toast('יש לבחור מרכז על המפה קודם');
     draft.name = $('#zname', root).value.trim() || 'האזור שלי';
     await settings.set({ fence: { lat: draft.lat, lng: draft.lng, radius: draft.radius, name: draft.name } });
     toast(`האזור „${draft.name}” נשמר`);
+    prefetchTiles(draft.lat, draft.lng); // keep the map of this area for offline use
     if (typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
     if (!settings.get().armed) setTimeout(() => { location.hash = '#/today'; }, 600);
   });
@@ -129,7 +163,7 @@ export function mountZone(root, { tracker }) {
     </div>`;
   })();
 
-  return () => { map?.remove(); };
+  return () => { map?.remove(); window.removeEventListener('online', showOnline); window.removeEventListener('offline', showOnline); };
 }
 
 function nearest(m) {
